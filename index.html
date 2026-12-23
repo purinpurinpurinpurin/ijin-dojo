@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>偉人のやる気道場</title>
+<style>
+:root { --bg:#fbf7f0; --card:#fff; --ink:#2b2622; --sub:#7a6f66; --ac:#c2571a; --ac2:#f4e3d4; --line:#e8dfd4; }
+* { box-sizing: border-box; }
+html, body { overflow-x: hidden; }
+.card, .quote, .orig, .src, .who { overflow-wrap: anywhere; word-break: normal; }
+.card { min-width: 0; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:"Yu Gothic UI","Hiragino Sans","Meiryo",sans-serif; font-size:17px; line-height:1.75; }
+#app { max-width:860px; margin:0 auto; padding:16px 14px 60px; }
+header { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+header h1 { font-size:22px; margin:0; cursor:pointer; }
+header .sp { flex:1; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:12px 0; }
+.muted { color:var(--sub); font-size:14px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px; }
+.btn { display:block; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font:inherit; color:inherit; cursor:pointer; }
+.btn:hover { border-color:var(--ac); }
+.btn b { display:block; font-size:17px; }
+.btn small { color:var(--sub); font-size:13px; }
+.mood { background:var(--ac2); border-color:#ecc9ad; }
+.mood b { font-size:19px; }
+.sub-btn { background:#fff; border:1px solid var(--line); border-radius:10px; padding:7px 14px; font:inherit; font-size:15px; cursor:pointer; color:inherit; }
+.sub-btn.main { background:var(--ac); color:#fff; border-color:var(--ac); }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.quote { font-size:23px; font-weight:bold; line-height:1.6; margin:6px 0 4px; }
+.quote::before { content:"「"; color:var(--ac); } .quote::after { content:"」"; color:var(--ac); }
+.orig { font-style:italic; color:var(--sub); font-size:14px; }
+.who { font-size:16px; margin-top:6px; }
+.who a { color:var(--ac); cursor:pointer; text-decoration:underline; }
+.tag { display:inline-block; background:var(--ac2); color:#8a3d10; border-radius:20px; padding:0 10px; font-size:13px; margin-right:6px; }
+.sec { font-weight:bold; margin:20px 0 6px; font-size:18px; }
+.habit { border-left:4px solid var(--ac); padding:4px 12px; margin:10px 0; }
+.habit .t { font-weight:bold; }
+.tip { background:#f1f7ec; border-radius:10px; padding:8px 12px; margin-top:6px; }
+.tip::before { content:"👣 今日の一歩: "; font-weight:bold; }
+.fake { border-left:4px solid #9b8f86; padding:4px 12px; margin:10px 0; }
+.src { color:var(--sub); font-size:13px; }
+input[type=search] { width:100%; font:inherit; padding:9px 12px; border:1px solid var(--line); border-radius:10px; }
+.tabs { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+.tabs button { border:1px solid var(--line); background:#fff; border-radius:20px; padding:3px 12px; font:inherit; font-size:14px; cursor:pointer; }
+.tabs button.on { background:var(--ac); color:#fff; border-color:var(--ac); }
+.plist .btn { margin:6px 0; }
+.fav { font-size:22px; background:none; border:none; cursor:pointer; color:#d24; }
+a.link { color:var(--sub); font-size:13px; word-break:break-all; }
+@media (max-width:520px) { body { font-size:16px; } .quote { font-size:20px; } .grid { grid-template-columns:1fr 1fr; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data/ijin.js"></script>
+<script>
+const IJIN = window.IJIN || [], CATS = (window.CATS || []).filter(c => IJIN.some(p => p.cat === c));
+const BY = {}; IJIN.forEach(p => BY[p.id] = p);
+const MOODS = [
+  {k: 'start', n: '始める前に腰が重い', e: '🐢', d: 'やらなきゃいけないのに、手がのびない'},
+  {k: 'slump', n: '途中でだれた', e: '🌫', d: '続けていたのに、気持ちがゆるんできた'},
+  {k: 'fail', n: '失敗して落ちこんだ', e: '🌧', d: 'うまくいかなくて、自信がなくなった'},
+  {k: 'tired', n: '疲れた・休みたい', e: '🛌', d: 'もう気力がない。少し休みたい'}
+];
+const KEY = 'ijin_dojo_v1';
+let S = {fav: {}, seen: {}, goal: '', log: []};
+try { const t = localStorage.getItem(KEY); if (t) S = Object.assign(S, JSON.parse(t)); } catch (e) {}
+if (!Array.isArray(S.log)) S.log = []; if (typeof S.goal !== 'string') S.goal = ''; if (!S.fav || typeof S.fav !== 'object') S.fav = {};
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
+const app = document.getElementById('app');
+const ALLQ = []; IJIN.forEach(p => p.quotes.forEach((q, i) => ALLQ.push({p, q, key: p.id + '#' + i})));
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function dayIndex(n) { const d = new Date(); const s = d.getFullYear() * 400 + (d.getMonth() + 1) * 31 + d.getDate(); return (s * 7919) % n; }
+function head() { return `<header><h1 onclick="go('home')">🔥 偉人のやる気道場</h1><span class="sp"></span><button class="sub-btn" onclick="go('home')">ホーム</button></header>`; }
+let LAST = null;
+function go(v, a) { if (TM) { clearInterval(TM); TM = null; document.title = '偉人のやる気道場'; } window.scrollTo(0, 0); (V[v] || V.home)(a); }
+function favBtn(key) { return `<button class="fav" title="お気に入り" onclick="toggleFav('${key}', this)">${S.fav[key] ? '♥' : '♡'}</button>`; }
+function toggleFav(k, el) { if (S.fav[k]) delete S.fav[k]; else S.fav[k] = Date.now(); save(); if (el) el.textContent = S.fav[k] ? '♥' : '♡'; }
+function quoteCard(x, big) {
+  const {p, q, key} = x;
+  return `<div class="card">
+    <div class="row"><span class="tag">${h(p.cat)}</span><span class="sp" style="flex:1"></span>${favBtn(key)}</div>
+    <div class="quote" style="${big ? '' : 'font-size:19px'}">${h(q.q)}</div>
+    ${q.orig ? `<div class="orig">${h(q.orig)}</div>` : ''}
+    <div class="who">— <a onclick="go('person','${p.id}')">${h(p.name)}</a> <span class="muted">(${h(p.years)}・${h(p.field)})</span></div>
+    <div class="src">${h(q.when)}${q.src ? ' / 出典: ' + h(q.src) : ''}</div>
+  </div>`;
+}
+const V = {};
+V.home = function () {
+  const today = ALLQ.length ? ALLQ[dayIndex(ALLQ.length)] : null;
+  const nf = Object.keys(S.fav).length, nfake = IJIN.reduce((a, p) => a + p.fake.length, 0);
+  app.innerHTML = head() + `
+  ${progressCard()}
+  <div class="card"><b>✏ 今日やりたいこと</b> <span class="muted">書いておくと、言葉の画面にも出ます</span>
+    <input id="goal" type="text" value="${h(S.goal)}" placeholder="例: 反応集の台本を1本書く / 部屋を片付ける" style="width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px" onchange="S.goal=this.value;save()"></div>
+  <div class="card"><b>今どんな気分？</b> <span class="muted">押すと、その気分に合う偉人の言葉と、今日できる小さな一歩が出ます</span></div>
+  <div class="grid">${MOODS.map(m => `<button class="btn mood" onclick="go('mood','${m.k}')"><b>${m.e} ${m.n}</b><small>${m.d}</small></button>`).join('')}</div>
+  ${today ? `<div class="sec">☀ 今日の言葉</div>${quoteCard(today, true)}` : ''}
+  <div class="sec">読む</div>
+  <div class="grid">
+    <button class="btn" onclick="go('list')"><b>📚 偉人の一覧</b><small>${IJIN.length}人の苦労話・習慣・名言</small></button>
+    <button class="btn" onclick="go('habits')"><b>👣 習慣だけ読む</b><small>まねできる習慣 ${IJIN.reduce((a, p) => a + p.habits.length, 0)}個</small></button>
+    <button class="btn" onclick="go('done')"><b>✅ やった記録</b><small>${S.log.length}回・${streak()}日連続</small></button>
+    <button class="btn" onclick="go('favs')"><b>♥ お気に入り</b><small>${nf}個</small></button>
+    <button class="btn" onclick="go('fake')"><b>🕵 実は本人の言葉じゃない名言</b><small>${nfake}個の「よくある勘ちがい」</small></button>
+  </div>
+  <p class="muted" style="margin-top:20px">名言は、本人の本・手紙・インタビューなどの出典で確かめられた物だけを入れています(外国語は意味が伝わるように訳しています)。出典がはっきりしない有名な言葉は「実は本人の言葉じゃない名言」に分けました。</p>`;
+};
+V.mood = function (k) {
+  const m = MOODS.find(x => x.k === k) || MOODS[0];
+  let pool = ALLQ.filter(x => (x.q.mood || []).includes(m.k));
+  if (LAST && pool.length > 1) pool = pool.filter(x => x.p !== LAST.p);
+  const x = pick(pool); LAST = x;
+  const hb = x.p.habits.length ? pick(x.p.habits) : null;
+  app.innerHTML = head() + `
+  <div class="row"><span class="tag">${m.e} ${m.n}</span></div>
+  ${quoteCard(x, true)}
+  ${x.p.hard ? `<div class="card"><b>${h(x.p.name)}も、こんな時があった</b><div>${h(x.p.hard)}</div></div>` : ''}
+  ${hb ? `<div class="card"><b>${h(x.p.name)}の習慣</b><div class="habit"><div class="t">${h(hb.t)}</div><div>${h(hb.d)}</div>${hb.tip ? `<div class="tip">${h(hb.tip)}</div>` : ''}</div></div>` : ''}
+  ${S.goal ? `<div class="card" style="background:#fff8e6"><b>✏ あなたの今日やりたいこと:</b> ${h(S.goal)}</div>` : ''}
+  <div class="card" style="text-align:center"><b>読んだら、すぐ動こう。まずは少しだけ。</b>
+    <div class="row" style="justify-content:center;margin-top:8px">${[2, 5, 15].map(n => `<button class="sub-btn main" onclick="startTimer(${n}, '${x.p.id}')">⏱ ${n}分だけやる</button>`).join('')}
+    <button class="sub-btn" onclick="doneNow('${x.p.id}')">✅ もうやった</button></div></div>
+  <div class="row"><button class="sub-btn" onclick="go('mood','${m.k}')">次の言葉 ▶</button><button class="sub-btn" onclick="go('person','${x.p.id}')">この人をくわしく</button><button class="sub-btn" onclick="go('home')">気分を選び直す</button></div>`;
+};
+V.person = function (id) {
+  const p = BY[id]; if (!p) return go('list');
+  app.innerHTML = head() + `
+  <div class="card"><div class="row"><span class="tag">${h(p.cat)}</span><span class="muted">${h(p.field)}・${h(p.years)}</span></div>
+    <h2 style="margin:6px 0">${h(p.name)}</h2><div>${h(p.oneline)}</div></div>
+  ${p.hard ? `<div class="sec">🌧 苦労・失敗</div><div class="card">${h(p.hard)}</div>` : ''}
+  ${p.habits.length ? `<div class="sec">👣 習慣</div><div class="card">${p.habits.map(b => `<div class="habit"><div class="t">${h(b.t)}</div><div>${h(b.d)}</div>${b.tip ? `<div class="tip">${h(b.tip)}</div>` : ''}${b.src ? `<div class="src">出典: ${h(b.src)}</div>` : ''}</div>`).join('')}</div>` : ''}
+  <div class="sec">💬 名言</div>
+  ${p.quotes.length ? p.quotes.map((q, i) => quoteCard({p, q, key: p.id + '#' + i})).join('') : '<div class="card muted">出典で確かめられる名言は見つかりませんでした。習慣と生き方から学べる人です。</div>'}
+  ${p.fake.length ? `<div class="sec">🕵 実は本人の言葉じゃない</div><div class="card">${p.fake.map(f => `<div class="fake"><b>「${h(f.q)}」</b><div class="muted">${h(f.why)}</div></div>`).join('')}</div>` : ''}
+  ${p.links.length ? `<div class="sec">🔗 確かめに使ったページ</div><div class="card">${p.links.map(u => `<div><a class="link" href="${h(u)}" target="_blank" rel="noopener">${h(u)}</a></div>`).join('')}</div>` : ''}
+  <div class="row"><button class="sub-btn" onclick="go('list')">一覧へ</button></div>`;
+};
+let LCAT = 'すべて', LQ = '';
+V.list = function () {
+  app.innerHTML = head() + `
+  <input type="search" id="lq" placeholder="名前・言葉・習慣でさがす(例: 失敗、朝、ノート)" value="${h(LQ)}">
+  <div class="tabs" id="ltabs"></div><div id="lres"></div>`;
+  const inp = document.getElementById('lq');
+  inp.addEventListener('input', () => { LQ = inp.value; listRes(); });
+  listRes();
+};
+function listRes() {
+  const tabs = ['すべて'].concat(CATS), q = LQ.trim();
+  document.getElementById('ltabs').innerHTML = tabs.map(c => `<button class="${c === LCAT ? 'on' : ''}" onclick="LCAT='${c}';listRes()">${c}</button>`).join('');
+  const L = IJIN.filter(p => (LCAT === 'すべて' || p.cat === LCAT) && (!q || (p.name + p.field + p.oneline + p.quotes.map(x => x.q).join('') + p.habits.map(x => x.t + x.d).join('')).includes(q)));
+  document.getElementById('lres').innerHTML = `<div class="muted">${L.length}人</div>
+  <div class="grid plist">${L.map(p => `<button class="btn" onclick="go('person','${p.id}')"><b>${h(p.name)}</b><small>${h(p.field)}・${h(p.years)}<br>${h(p.oneline)}</small></button>`).join('')}</div>`;
+}
+V.habits = function () {
+  app.innerHTML = head() + `<div class="card"><b>👣 まねできる習慣</b> <span class="muted">気になった物を1つだけ、今日やってみよう</span></div>` +
+    shuffleArr(IJIN.flatMap(p => p.habits.map(b => ({p, b})))).map(({p, b}) => `<div class="card"><div class="habit"><div class="t">${h(b.t)}</div><div>${h(b.d)}</div>${b.tip ? `<div class="tip">${h(b.tip)}</div>` : ''}<div class="who">— <a onclick="go('person','${p.id}')">${h(p.name)}</a></div></div></div>`).join('');
+};
+function shuffleArr(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function streak() {
+  const days = new Set(S.log.map(x => x.d)); let n = 0; const d = new Date();
+  if (!days.has(ymd(d))) d.setDate(d.getDate() - 1);
+  while (days.has(ymd(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function progressCard() {
+  const t = ymd(new Date()), today = S.log.filter(x => x.d === t).length, st = streak();
+  if (!S.log.length) return '';
+  return `<div class="card" style="background:#f1f7ec"><b>✅ 今日 ${today}回 動けた</b>　<span>🔥 ${st}日連続</span>　<span class="muted">これまで合計 ${S.log.length}回</span>
+    ${today ? '' : `<div class="muted">${st ? '今日も1回動けば、連続が' + (st + 1) + '日にのびます。' : '今日の1回目、やってみよう。'}</div>`}</div>`;
+}
+const CHEER = ['動けた。それが一番むずかしい所です。', 'やった分だけ、昨日の自分より前にいます。', '小さな一歩でも、0とは大ちがい。', '始めた人だけが、続けられる。今日は始めた人です。', 'えらい。次も「少しだけ」で大丈夫。'];
+let TM = null;
+function startTimer(min, pid) {
+  if (TM) clearInterval(TM);
+  const end = Date.now() + min * 60000, p = BY[pid];
+  app.innerHTML = head() + `<div class="card" style="text-align:center">
+    <div class="muted">${S.goal ? '✏ ' + h(S.goal) : 'いま決めたことを、少しだけ'}</div>
+    <div id="tm" style="font-size:64px;font-weight:bold;color:var(--ac);margin:10px 0">${min}:00</div>
+    <div class="muted">${p ? h(p.name) + 'も、こうして一歩ずつ進めました' : ''}</div>
+    <div class="row" style="justify-content:center;margin-top:12px"><button class="sub-btn main" onclick="doneNow('${pid}')">✅ できた(早く終わってもOK)</button><button class="sub-btn" onclick="clearInterval(TM);go('home')">やめる</button></div></div>`;
+  TM = setInterval(() => {
+    const left = Math.max(0, end - Date.now()), el = document.getElementById('tm');
+    if (!el) { clearInterval(TM); return; }
+    el.textContent = Math.floor(left / 60000) + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0');
+    if (!left) { clearInterval(TM); el.textContent = '時間！'; try { const ac = new AudioContext(); [0, 0.4, 0.8].forEach(t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ac.destination); g.gain.value = 0.15; o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.25); }); } catch (e) {} document.title = '⏰ 時間！ 偉人のやる気道場'; }
+  }, 500);
+}
+function doneNow(pid) {
+  if (TM) clearInterval(TM);
+  document.title = '偉人のやる気道場';
+  S.log.push({d: ymd(new Date()), t: Date.now(), g: S.goal || '', p: pid || ''});
+  if (S.log.length > 3000) S.log = S.log.slice(-3000);
+  save();
+  const pool = ALLQ.filter(x => (x.q.mood || []).includes('slump'));
+  const x = pick(pool.length ? pool : ALLQ);
+  app.innerHTML = head() + `<div class="card" style="text-align:center;background:#f1f7ec">
+    <div style="font-size:40px">🎉</div><b style="font-size:20px">${pick(CHEER)}</b>
+    <div class="muted" style="margin-top:6px">🔥 ${streak()}日連続・合計 ${S.log.length}回</div></div>
+    <div class="muted">続ける力をくれる言葉:</div>${quoteCard(x, true)}
+    <div class="row"><button class="sub-btn main" onclick="startTimer(5, '${x.p.id}')">⏱ もう5分やる</button><button class="sub-btn" onclick="go('home')">ホームへ</button></div>`;
+}
+V.done = function () {
+  const by = {}; S.log.forEach(x => (by[x.d] = by[x.d] || []).push(x));
+  const days = Object.keys(by).sort().reverse();
+  const cal = []; const d = new Date(); d.setDate(d.getDate() - 27);
+  for (let i = 0; i < 28; i++) { const k = ymd(d); cal.push(`<div title="${k}" style="width:28px;height:28px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin:2px;background:${by[k] ? '#7bbf6a' : '#eee'};color:${by[k] ? '#fff' : '#999'}">${d.getDate()}</div>`); d.setDate(d.getDate() + 1); }
+  app.innerHTML = head() + `<div class="card"><b>✅ やった記録</b>　🔥 ${streak()}日連続・合計 ${S.log.length}回<div style="margin-top:8px">${cal.join('')}</div><div class="muted">緑の日 = 1回以上動けた日(最近4週間)</div></div>` +
+    (days.length ? days.slice(0, 60).map(k => `<div class="card"><b>${k}</b>　${by[k].length}回${[...new Set(by[k].map(x => x.g).filter(Boolean))].map(g => `<div class="muted">✏ ${h(g)}</div>`).join('')}</div>`).join('') : '<div class="card muted">まだありません。言葉を読んだら「⏱ 2分だけやる」を押してみよう。</div>');
+};
+V.favs = function () {
+  const L = ALLQ.filter(x => S.fav[x.key]).sort((a, b) => S.fav[b.key] - S.fav[a.key]);
+  app.innerHTML = head() + `<div class="card"><b>♥ お気に入り</b> <span class="muted">名言の ♡ を押すとここに集まります</span></div>` + (L.length ? L.map(x => quoteCard(x)).join('') : '<div class="card muted">まだありません。</div>');
+};
+V.fake = function () {
+  const L = IJIN.flatMap(p => p.fake.map(f => ({p, f})));
+  app.innerHTML = head() + `<div class="card"><b>🕵 実は本人の言葉じゃない名言</b><div class="muted">ネットや本でよく見るけど、本人が言った・書いた記録が見つからない、または別の人の言葉だった物です。言葉そのものが役に立つなら使ってOK。ただ「◯◯が言った」と人に話す時は気をつけよう。</div></div>` +
+    L.map(({p, f}) => `<div class="card"><div class="fake"><b>「${h(f.q)}」</b><div class="muted">よく「${h(p.name)}の言葉」とされる</div><div>${h(f.why)}</div></div></div>`).join('');
+};
+(function () { const m = location.hash.match(/^#(\w+)(?:=(.+))?$/); if (m && V[m[1]]) go(m[1], m[2] && decodeURIComponent(m[2])); else go('home'); })();
+</script>
+</body>
+</html>
