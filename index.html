@@ -160,6 +160,30 @@ function quoteCard(x, big) {
   </div>`;
 }
 const V = {};
+// ---------- 控え(バックアップ) ----------
+function backupOut() {
+  const d = new Date(), t = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type: 'application/json'}));
+  a.download = '偉人のやる気道場_控え_' + t + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+function backupIn(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let x = null;
+    try { x = JSON.parse(r.result); } catch (e) {}
+    inp.value = '';
+    const isO = v => v && typeof v === 'object' && !Array.isArray(v);
+    if (!isO(x) || !(isO(x.fav) && isO(x.seen) && Array.isArray(x.log))) { alert('このファイルは、偉人のやる気道場の控えではないようです。今の記録はそのままです。'); return; }
+    if (!confirm('今の記録を、控えの中身で置きかえます。よろしいですか？')) return;
+    try {
+      const old = localStorage.getItem(KEY); if (old != null) localStorage.setItem(KEY + '_before_restore', old); // 戻す前の記録も1つ残す
+      localStorage.setItem(KEY, JSON.stringify(x));
+    } catch (e) { alert('控えを保存できませんでした。今の記録はそのままです。'); return; }
+    location.reload(); // 開き直して、いつもの読みこみで中身を確かめる
+  };
+  r.readAsText(f);
+}
 V.home = function () {
   const today = ALLQ.length ? ALLQ[dayIndex(ALLQ.length)] : null;
   const nf = Object.keys(S.fav).length, nfake = IJIN.reduce((a, p) => a + p.fake.length, 0);
@@ -179,6 +203,8 @@ V.home = function () {
     <button class="btn" onclick="go('favs')"><b>♥ お気に入り</b><small>${nf}個</small></button>
     <button class="btn" onclick="go('fake')"><b>🕵 実は本人の言葉じゃない名言</b><small>${nfake}個の「よくある勘ちがい」</small></button>
   </div>
+  <div class="card" style="margin-top:20px"><b>💾 記録の控え</b> <span class="muted">記録はこのブラウザの中だけに残ります。たまに控えを取っておくと安心です</span>
+    <div class="row" style="margin-top:8px"><button class="sub-btn" onclick="backupOut()">控えをファイルに保存</button><label class="sub-btn">控えから戻す<input type="file" accept=".json" style="display:none" onchange="backupIn(this)"></label></div></div>
   <p class="muted" style="margin-top:20px">名言は、本人の本・手紙・インタビューなどの出典で確かめられた物だけを入れています(外国語は意味が伝わるように訳しています)。出典がはっきりしない有名な言葉は「実は本人の言葉じゃない名言」に分けました。</p>`;
 };
 V.mood = function (k) {
