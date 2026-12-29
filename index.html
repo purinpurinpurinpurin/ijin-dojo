@@ -79,7 +79,14 @@ try {
   }
 } catch (e) {}
 if (!Array.isArray(S.log)) S.log = []; if (typeof S.goal !== 'string') S.goal = ''; if (!S.fav || typeof S.fav !== 'object') S.fav = {};
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+let SAVE_WARNED = false;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { if (!SAVE_WARNED) { SAVE_WARNED = true; alert('記録を保存できませんでした(スマホやPCの空き容量が少ないかもしれません)'); } } }
+// 同じアプリを2つ開いた時、古い中身で上書きしないように、もう片方の保存を読み直す
+window.addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue) return;
+  try { const s = JSON.parse(e.newValue); if (s && typeof s === 'object' && !Array.isArray(s)) S = (Array.isArray(s.log) && s.fav && s.seen ? s : S); } catch (_) {}
+});
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); }); // 「戻る」で古い画面が復活した時は読み直す
 function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
 const app = document.getElementById('app');
 // 【注意】名言・習慣の記録(お気に入り・ふりかえり)は「人のid#何番目」で覚えている。
@@ -240,10 +247,11 @@ function progressCard() {
     ${today ? '' : `<div class="muted">${st ? '今日も1回動けば、連続が' + (st + 1) + '日にのびます。' : '今日の1回目、やってみよう。'}</div>`}</div>`;
 }
 const CHEER = ['動けた。それが一番むずかしい所です。', 'やった分だけ、昨日の自分より前にいます。', '小さな一歩でも、0とは大ちがい。', '始めた人だけが、続けられる。今日は始めた人です。', 'えらい。次も「少しだけ」で大丈夫。'];
-let TM = null;
+let TM = null, AC = null; // 音はボタンを押した時に準備しておく(スマホでは後から作ると鳴らないため)
 function startTimer(min, pid, hk) {
   hk = hk || '';
   if (TM) clearInterval(TM);
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) {}
   const end = Date.now() + min * 60000, p = BY[pid];
   app.innerHTML = head() + `<div class="card" style="text-align:center">
     <div class="muted">${S.goal ? '✏ ' + h(S.goal) : 'いま決めたことを、少しだけ'}</div>
@@ -254,7 +262,7 @@ function startTimer(min, pid, hk) {
     const left = Math.max(0, end - Date.now()), el = document.getElementById('tm');
     if (!el) { clearInterval(TM); return; }
     el.textContent = Math.floor(left / 60000) + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0');
-    if (!left) { clearInterval(TM); el.textContent = '時間！'; try { const ac = new AudioContext(); [0, 0.4, 0.8].forEach(t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ac.destination); g.gain.value = 0.15; o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.25); }); } catch (e) {} document.title = '⏰ 時間！ 偉人のやる気道場'; }
+    if (!left) { clearInterval(TM); el.textContent = '時間！'; try { const ac = AC; [0, 0.4, 0.8].forEach(t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ac.destination); g.gain.value = 0.15; o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.25); }); } catch (e) {} document.title = '⏰ 時間！ 偉人のやる気道場'; }
   }, 500);
 }
 function doneNow(pid, hk) {
